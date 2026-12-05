@@ -54,7 +54,9 @@ semua angka bernilai 0 sampai kamu melakukan pencarian.
 
 ### Navigasi keyboard
 - `↑/↓` (atau `W/S`, `K/J`) untuk pindah, `ENTER` untuk memilih, ketik 2 digit kode untuk langsung lompat, `ESC` untuk kembali.
-- Di daftar hasil: ketik nomor untuk membuka detail repo, `n`/`p` untuk ganti halaman, `e` untuk export, `ENTER` untuk kembali.
+- Di daftar hasil: ketik nomor untuk membuka detail repo, `n`/`p` untuk ganti halaman, `e` untuk export, `b` untuk kembali.
+  Di halaman terakhir, `n` **memuat hasil berikutnya dari GitHub** (sejumlah *Max results*, bawaan 30) sampai semua
+  hasil terambil atau mencapai batas 1.000 hasil dari Search API. Judul tabel menunjukkan misalnya `60 loaded of 2,972`.
 - **Kembali (back):** ketik `b` (atau `back`) di prompt mana pun untuk naik satu level. Di submenu, tombol `b` atau `ESC` kembali ke menu sebelumnya.
   - `b` di prompt *Keyword* → kembali ke menu utama; `b` di daftar hasil → kembali ke prompt *Keyword*.
   - `b` di kartu repo → kembali ke daftar hasil.

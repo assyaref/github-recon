@@ -213,3 +213,10 @@ def test_posix_key_lone_esc_and_arrow_sequences():
     assert posix_key("\r") == "enter" and posix_key("\x7f") == "backspace" and posix_key("B") == "b"
     with pytest.raises(KeyboardInterrupt):
         posix_key("\x03")
+
+
+def test_ask_choice_shows_option_keys(monkeypatch, rec_console):
+    monkeypatch.setattr(components.Prompt, "ask", lambda *a, **k: "c")
+    assert components.ask_choice("Action", [("c", "browse code"), ("a", "analytics")]) == "c"
+    out = rec_console.export_text()
+    assert "[c] browse code" in out and "[a] analytics" in out and "[b] back" in out

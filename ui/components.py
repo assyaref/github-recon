@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Callable, Sequence
 
+from rich.markup import escape
 from rich.prompt import Confirm, Prompt
 
 from config.theme import THEME  # noqa: F401  (re-export)
@@ -63,7 +64,8 @@ def ask(prompt: str, default: str | None = None, validator: Callable[[str], bool
     while True:
         try:
             value = Prompt.ask(f"[purple]›[/] [label]{prompt}[/]{BACK_HINT if back else ''}", default=default,
-                               password=password, show_default=default not in (None, ""), console=console)
+                               password=password, console=console,
+                               show_default=default not in (None, "") and not (back and default in BACK_WORDS))
         except EOFError:
             raise GoBack from None
         value = (value or "").strip()
@@ -100,7 +102,8 @@ def ask_int(prompt: str, default: int | None = None, minimum: int | None = None,
 def ask_choice(prompt: str, options: Sequence[tuple[str, str]], default: str | None = None) -> str | None:
     options = [o for o in options if o[0] not in BACK_WORDS] + [("b", "back")]
     keys = [k for k, _ in options]
-    console.print("  " + "  ".join(f"[primary][{k}][/] [{'muted' if k == 'b' else 'value'}]{label}[/]"
+    # escape the brackets: "[c]" would otherwise be parsed as a Rich style tag and vanish
+    console.print("  " + "  ".join(f"[primary]{escape(f'[{k}]')}[/] [{'muted' if k == 'b' else 'value'}]{label}[/]"
                                    for k, label in options))
     while True:
         raw = ask(prompt, default, back=True)

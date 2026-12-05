@@ -139,7 +139,7 @@ def test_search_results_feed_statistics(ctx, fake_session):
 def test_quick_search_runs_without_prompts(ctx, fake_session, monkeypatch):
     fake_session.routes["/search/repositories"] = lambda p: FakeResponse(200, {"total_count": 1, "items": [repo_json("a/fastapi")]})
     shown = {}
-    monkeypatch.setattr(global_search, "browse_results", lambda c, repos, title, show_perm=False: shown.update(n=len(repos)))
+    monkeypatch.setattr(global_search, "browse_results", lambda c, repos, title, show_perm=False, **k: shown.update(n=len(repos)))
     global_search.quick_search(ctx, "fastapi", None, "global_search", "T")
     assert shown["n"] == 1 and fake_session.calls[0][1]["q"] == "fastapi"
     assert ctx.db.list_history()[0]["query"] == "fastapi"

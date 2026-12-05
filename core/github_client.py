@@ -182,12 +182,18 @@ class GitHubClient:
         return out
 
     def _search(self, endpoint: str, query: str, limit: int, sort: str | None = None,
-                order: str = "desc") -> tuple[list[dict], int, bool]:
-        limit = max(1, min(limit, 1000))
-        per_page = min(100, limit)
+                order: str = "desc", offset: int = 0) -> tuple[list[dict], int, bool]:
+        """Up to `limit` results starting at result number `offset` (0-based).
+        The Search API never serves past result 1,000."""
+        offset = max(0, offset)
+        if offset >= 1000:
+            return [], 0, False
+        limit = max(1, min(limit, 1000 - offset))
+        per_page = min(100, limit) if offset == 0 else 100
+        page, skip = offset // per_page + 1, offset % per_page
         items: list[dict] = []
-        total, incomplete, page = 0, False, 1
-        while len(items) < limit:
+        total, incomplete = 0, False
+        while len(items) < skip + limit:
             params: dict[str, Any] = {"q": query, "per_page": per_page, "page": page}
             if sort:
                 params["sort"] = sort
@@ -201,7 +207,7 @@ class GitHubClient:
             if len(batch) < per_page or page * per_page >= 1000:
                 break
             page += 1
-        return items[:limit], total, incomplete
+        return items[skip:skip + limit], total, incomplete
 
     # ------------------------------------------------------------- endpoints
     def rate_limit(self) -> dict[str, Any]:
@@ -211,8 +217,8 @@ class GitHubClient:
         return UserProfile.model_validate(self.get("/user"))
 
     def search_repositories(self, query: str, sort: str | None = None, order: str = "desc",
-                            limit: int = 30) -> tuple[list[Repository], int, bool]:
-        items, total, incomplete = self._search("/search/repositories", query, limit, sort, order)
+                            limit: int = 30, offset: int = 0) -> tuple[list[Repository], int, bool]:
+        items, total, incomplete = self._search("/search/repositories", query, limit, sort, order, offset)
         return [Repository.model_validate(i) for i in items], total, incomplete
 
     def search_users(self, query: str, limit: int = 20) -> tuple[list[dict], int]:

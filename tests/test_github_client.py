@@ -103,3 +103,28 @@ def test_list_dir_rejects_file(client, fake_session):
 def test_only_get_requests_are_made(client, fake_session):
     fake_session.routes["/rate_limit"] = FakeResponse(200, {"resources": {}})
     client.rate_limit()  # FakeSession asserts method == GET
+
+
+def _numbered_search(fake_session, total=2972):
+    def route(params):
+        page, per = params["page"], params["per_page"]
+        first = (page - 1) * per
+        items = [repo_json(f"o/r{i}") for i in range(first, min(first + per, total, 1000))]
+        return FakeResponse(200, {"total_count": total, "items": items})
+    fake_session.routes["/search/repositories"] = route
+
+
+def test_search_offset_returns_the_next_slice(client, fake_session):
+    _numbered_search(fake_session)
+    repos, total, _ = client.search_repositories("bni", limit=30, offset=30)
+    assert [r.name for r in repos] == [f"r{i}" for i in range(30, 60)] and total == 2972
+    assert fake_session.calls[-1][1]["per_page"] == 100 and fake_session.calls[-1][1]["page"] == 1
+
+
+def test_search_offset_stops_at_api_ceiling(client, fake_session):
+    _numbered_search(fake_session)
+    repos, _, _ = client.search_repositories("bni", limit=100, offset=980)
+    assert [r.name for r in repos][-1] == "r999" and len(repos) == 20
+    calls = len(fake_session.calls)
+    assert client.search_repositories("bni", limit=30, offset=1000)[0] == []
+    assert len(fake_session.calls) == calls  # past 1,000 nothing is requested

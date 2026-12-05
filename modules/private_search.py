@@ -72,7 +72,7 @@ def _require_auth(ctx: AppContext) -> bool:
     if ctx.authenticated:
         return True
     error("This module needs an authenticated GitHub token.")
-    info("Open [12] SYSTEM CONFIGURATION → add a profile, or set GITHUB_TOKEN in .env.")
+    info("Open [12] AUTHENTICATION CENTER → add a profile, or set GITHUB_TOKEN in .env.")
     info("Classic PAT: scope 'repo'.  Fine-grained PAT: 'Metadata: Read-only' (+ 'Contents' for code).")
     pause()
     return False

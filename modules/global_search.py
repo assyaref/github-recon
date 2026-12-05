@@ -166,7 +166,15 @@ def run_search(ctx: AppContext, c: SearchCriteria, limit: int, module: str, titl
         warn("GitHub returned incomplete results (the search timed out server-side).")
     ctx.set_result(f"{module.replace('_', ' ')}: {q}", "repositories", [r.to_record() for r in repos],
                    module=module, query=q)
-    browse_results(ctx, repos, title, show_perm=ctx.authenticated and c.visibility != "public")
+    api_sort = c.sort if c.sort in API_SORTS else None
+    step = max(ctx.settings.max_results, 25)
+
+    def load_more(offset: int) -> list[Repository]:
+        more, _, _ = ctx.client.search_repositories(q, sort=api_sort, order=c.order, limit=step, offset=offset)
+        return more
+
+    browse_results(ctx, repos, title, show_perm=ctx.authenticated and c.visibility != "public",
+                   total=total, load_more=load_more)
 
 
 def quick_search(ctx: AppContext, keyword: str, visibility: str | None, module: str, title: str) -> None:

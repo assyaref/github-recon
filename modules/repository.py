@@ -1,7 +1,7 @@
 """MODULE 06 — REPOSITORY INTELLIGENCE (and the shared result browser)."""
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Callable, Sequence
 
 from rich.text import Text
 
@@ -14,6 +14,7 @@ from utils.helpers import fmt_date, human_number, human_size, time_ago
 from utils.validators import parse_repo
 
 PAGE_SIZE = 25
+SEARCH_CEILING = 1000  # GitHub's Search API never returns more results than this
 
 
 def intel_rows(repo: Repository) -> list[tuple[str, object]]:
@@ -93,21 +94,31 @@ def show(ctx: AppContext, full_name: str, standalone: bool = False) -> None:
             pass  # back from a sub-screen -> return to this repository card
 
 
-def browse_results(ctx: AppContext, repos: Sequence[Repository], title: str, show_perm: bool = False) -> None:
-    """Paged result list: inspect a repository by number, export, or go back."""
+def browse_results(ctx: AppContext, repos: Sequence[Repository], title: str, show_perm: bool = False,
+                   total: int | None = None,
+                   load_more: Callable[[int], list[Repository]] | None = None) -> None:
+    """Paged result list: inspect a repository by number, export, or go back.
+
+    With `load_more` (a search), pressing n on the last page fetches the next batch from
+    GitHub, up to `total` matches or the Search API's 1,000-result ceiling."""
     if not repos:
         info("No repositories matched.")
         pause()
         return
+    repos = list(repos)
+    reachable = min(total, SEARCH_CEILING) if total is not None else len(repos)
     page = 0
-    pages = (len(repos) + PAGE_SIZE - 1) // PAGE_SIZE
     while True:
+        pages = (len(repos) + PAGE_SIZE - 1) // PAGE_SIZE
+        can_load = load_more is not None and len(repos) < reachable
         chunk = repos[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
-        console.print(repo_table(chunk, f"{title}  [muted](page {page + 1}/{pages}, {len(repos)} total)[/]",
+        count = (f"{len(repos):,} loaded of {total:,}" if total is not None and total > len(repos)
+                 else f"{len(repos):,} total")
+        console.print(repo_table(chunk, f"{title}  [muted](page {page + 1}/{pages}, {count})[/]",
                                  show_perm, start=page * PAGE_SIZE + 1))
-        opts = ("[primary]#[/] inspect  [primary]n[/]/[primary]p[/] page  [primary]e[/] export  "
-                "[primary]b[/] back")
-        console.print(f"  {opts}")
+        nxt = "load more" if can_load and page + 1 >= pages else "next"
+        console.print(f"  [primary]#[/] inspect  [primary]n[/] {nxt}  [primary]p[/] prev  "
+                      f"[primary]e[/] export  [primary]b[/] back")
         try:
             raw = ask("Command")
         except GoBack:
@@ -115,10 +126,34 @@ def browse_results(ctx: AppContext, repos: Sequence[Repository], title: str, sho
         if raw is None or raw.lower() in ("q", "x"):
             return
         cmd = raw.lower()
-        if cmd == "n" and page + 1 < pages:
-            page += 1
-        elif cmd == "p" and page > 0:
-            page -= 1
+        if cmd == "n":
+            if page + 1 < pages:
+                page += 1
+            elif can_load:
+                try:
+                    with spinner(f"Loading results {len(repos) + 1:,}+ from GitHub…"):
+                        batch = load_more(len(repos))
+                except GitHubAPIError as exc:
+                    error(str(exc))
+                    continue
+                if not batch:
+                    info("GitHub returned no further results.")
+                    reachable = len(repos)
+                    continue
+                repos.extend(batch)
+                if ctx.last_result is not None and ctx.last_result.kind == "repositories":
+                    ctx.last_result.records.extend(r.to_record() for r in batch)
+                    ctx.db.record_repos([r.to_record() for r in batch])
+                page += 1
+            elif total is not None and total > SEARCH_CEILING and len(repos) >= SEARCH_CEILING:
+                info("This is result 1,000 — GitHub's Search API stops here. Add filters to narrow the query.")
+            else:
+                info("Last page.")
+        elif cmd == "p":
+            if page > 0:
+                page -= 1
+            else:
+                info("First page.")
         elif cmd == "e":
             from modules import export
             try:
@@ -133,7 +168,7 @@ def browse_results(ctx: AppContext, repos: Sequence[Repository], title: str, sho
             except GoBack:
                 pass
         else:
-            error("Unknown command.")
+            error("Unknown command — type a row number, n, p, e or b.")
 
 
 def screen(ctx: AppContext) -> None:

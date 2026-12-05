@@ -1,5 +1,7 @@
 import base64
 
+import pytest
+
 from core.models import Branch, ContentItem, Contributor, Repository, UserProfile
 from modules import (api_monitor, branches, code_explorer, contributors, organization,
                      user_intelligence)
@@ -191,3 +193,48 @@ def test_client_new_endpoints(client, fake_session):
     assert client.compare("o/r", "main", "dev")["status"] == "ahead"
     assert client.list_org_public_members("acme")[0]["login"] == "m1"
     assert client.probe("/nope") == (False, 404, "Not found — or not accessible with the current credentials.")
+
+
+def test_browse_results_n_on_last_page_loads_more(ctx, monkeypatch):
+    from modules import repository
+    from ui.components import GoBack
+    first = [Repository.model_validate(repo_json(f"o/r{i}")) for i in range(30)]
+    asked = []
+
+    def load_more(offset):
+        asked.append(offset)
+        return [Repository.model_validate(repo_json(f"o/r{i}")) for i in range(offset, offset + 30)]
+    answers = iter(["n", "n", "p", "n", "b"])  # page 2, load 30-59 -> page 3, back to 2, 3 again (cached)
+
+    def ask(*a, **k):
+        v = next(answers)
+        if v == "b":
+            raise GoBack
+        return v
+    monkeypatch.setattr(repository, "ask", ask)
+    shown = []
+    monkeypatch.setattr(repository, "repo_table", lambda chunk, title, *a, **k: shown.append(title) or "")
+    ctx.set_result("t", "repositories", [r.to_record() for r in first])
+    repository.browse_results(ctx, first, "T", total=2972, load_more=load_more)
+    assert asked == [30]
+    assert len(ctx.last_result.records) == 60
+    assert "page 3/3" in shown[-1] and "60 loaded of 2,972" in shown[-1]
+
+
+def test_browse_results_without_loader_says_last_page(ctx, monkeypatch):
+    from modules import repository
+    from ui.components import GoBack
+    repos = [Repository.model_validate(repo_json(f"o/r{i}")) for i in range(5)]
+    answers = iter(["n", "b"])
+
+    def ask(*a, **k):
+        v = next(answers)
+        if v == "b":
+            raise GoBack
+        return v
+    msgs = []
+    monkeypatch.setattr(repository, "ask", ask)
+    monkeypatch.setattr(repository, "info", msgs.append)
+    monkeypatch.setattr(repository, "error", lambda m: pytest.fail(m))
+    repository.browse_results(ctx, repos, "T")
+    assert msgs == ["Last page."]
