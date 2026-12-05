@@ -3,7 +3,16 @@
 # Creates .venv, installs dependencies once, prepares .env, then starts the app.
 # Arguments are passed through:  ./run.sh fastapi -n 10
 set -euo pipefail
-cd "$(dirname "$0")"
+# resolve symlinks so the 'github-recon' command (a link made by install.sh) finds the project
+SELF="$0"
+while [ -L "$SELF" ]; do
+    target="$(readlink "$SELF")"
+    case "$target" in
+        /*) SELF="$target" ;;
+        *) SELF="$(dirname "$SELF")/$target" ;;
+    esac
+done
+cd "$(dirname "$SELF")"
 
 fail() {
     echo "[x] $*" >&2

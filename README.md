@@ -102,6 +102,18 @@ cd github-recon
 menyalin `.env.example` ke `.env` (dengan izin `600`), lalu menjalankan aplikasi.
 Argumen diteruskan apa adanya, misalnya `./run.sh fastapi -n 10 --sort stars`.
 
+**Perintah `github-recon` (opsional):**
+```bash
+./install.sh            # membuat link ~/.local/bin/github-recon -> run.sh
+github-recon            # terminal interaktif, dari folder mana pun
+github-recon fastapi    # pencarian langsung
+./install.sh --uninstall
+```
+Tidak ada file yang disalin dan tidak perlu `sudo`. Perintah ini selalu menjalankan kode
+di folder proyek, jadi `git pull` langsung memperbaruinya. Jika `~/.local/bin` belum ada
+di `PATH`, `install.sh` menampilkan satu baris perintah untuk menambahkannya (atau buka
+terminal baru, karena Ubuntu otomatis menambahkan `~/.local/bin` ke `PATH` saat login).
+
 **Cara manual:**
 ```bash
 python3 -m venv .venv
@@ -157,6 +169,7 @@ github-recon/
 ├── main.py                 entry point (--no-anim, --simple, --version)
 ├── run.bat                 launcher Windows
 ├── run.sh                  launcher Linux / macOS
+├── install.sh              pasang perintah `github-recon` (Linux / macOS)
 ├── config/                 settings.py (konstanta, AppSettings), theme.py (palet)
 ├── core/                   github_client.py, authentication.py, api_monitor.py,
 │                           security.py (DPAPI, masking, redaksi), database.py,
