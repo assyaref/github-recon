@@ -1,0 +1,19 @@
+# secrets
+.env
+*.env.local
+
+# local data (encrypted tokens, SQLite history, logs)
+data/
+*.db
+*.log
+
+# generated reports
+exports/*
+!exports/.gitkeep
+
+# python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
