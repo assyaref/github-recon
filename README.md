@@ -87,12 +87,45 @@ box-drawing tampil sempurna. Layout terbaik didapat pada jendela yang dimaksimal
 > Jika `pip` gagal dengan error *Long Path*, ekstrak proyek ke folder dengan path pendek,
 > misalnya `C:\github-recon`.
 
+## Instalasi (Linux / macOS)
+
+Sudah diuji di Ubuntu (WSL2) dengan Python 3.14: seluruh test lulus, pencarian live,
+navigasi panah, `ESC`, dan `b` berjalan normal.
+
+**Cara cepat:**
+```bash
+git clone https://github.com/assyaref/github-recon.git
+cd github-recon
+./run.sh
+```
+`run.sh` mencari Python 3.11+, membuat `.venv`, menginstal dependency sekali saja,
+menyalin `.env.example` ke `.env` (dengan izin `600`), lalu menjalankan aplikasi.
+Argumen diteruskan apa adanya, misalnya `./run.sh fastapi -n 10 --sort stars`.
+
+**Cara manual:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env && chmod 600 .env
+python main.py
+```
+
+Catatan Linux:
+- Python minimal **3.11**. Cek dengan `python3 --version`. Di Debian/Ubuntu mungkin perlu
+  `sudo apt install python3-venv` (atau `python3.11-venv`).
+- **Penyimpanan token lebih lemah daripada di Windows.** DPAPI hanya ada di Windows, jadi
+  profil di Authentication Center disimpan dalam base64 (tidak dienkripsi). Perlindungannya
+  hanya izin file `data/recon.db` (`600`, hanya akunmu yang bisa membaca). Untuk Linux,
+  lebih disarankan memakai `GITHUB_TOKEN` di `.env` (izin `600`) atau tidak menyimpan token.
+- Jika `./run.sh` ditolak (*permission denied*), jalankan `chmod +x run.sh` atau `bash run.sh`.
+
 ## Konfigurasi token
 
 Pilih salah satu cara:
 1. **Authentication Center (disarankan):** menu `12` → `01`, lalu tempel token. Input
    disembunyikan, token divalidasi ke `GET /user`, lalu disimpan terenkripsi dengan
-   **Windows DPAPI** (terikat ke akun Windows kamu). Bisa menyimpan beberapa profil
+   **Windows DPAPI** (terikat ke akun Windows kamu; di Linux/macOS hanya base64 + izin file `600`, lihat catatan Linux). Bisa menyimpan beberapa profil
    dan berganti akun kapan saja.
 2. **`.env`:** isi `GITHUB_TOKEN=...`. Cara ini mengalahkan profil tersimpan.
 
@@ -114,7 +147,7 @@ otomatis dari log maupun file export.
 ## Keamanan
 - Hanya API resmi, hanya `GET` (unit test memastikan ini).
 - Token tidak pernah di-hardcode. `.env`, `data/`, dan export di-*ignore* oleh git.
-- Token terenkripsi DPAPI saat disimpan, ditampilkan dalam bentuk masked, dan disensor dari log/export.
+- Token terenkripsi DPAPI saat disimpan di Windows (di Linux/macOS: base64 + izin file `600`), ditampilkan dalam bentuk masked, dan disensor dari log/export.
 - Penanganan error: 401, 403 (permission/SSO/rate limit), 404, 422, 429 (retry otomatis sekali), timeout, dan jaringan putus. Aplikasi tetap berjalan setelah error.
 - Kode dari repository hanya ditampilkan, tidak pernah ditulis ke disk atau dieksekusi.
 
@@ -123,6 +156,7 @@ otomatis dari log maupun file export.
 github-recon/
 ├── main.py                 entry point (--no-anim, --simple, --version)
 ├── run.bat                 launcher Windows
+├── run.sh                  launcher Linux / macOS
 ├── config/                 settings.py (konstanta, AppSettings), theme.py (palet)
 ├── core/                   github_client.py, authentication.py, api_monitor.py,
 │                           security.py (DPAPI, masking, redaksi), database.py,
@@ -141,7 +175,10 @@ Data lokal (`data/recon.db`, `data/logs/recon.log`) dibuat otomatis saat pertama
 
 ## Testing
 ```powershell
-.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q      # Windows
+```
+```bash
+.venv/bin/python -m pytest -q          # Linux / macOS
 ```
 Test memakai respons API tiruan (mock) dan tidak membutuhkan jaringan. Mock hanya
 dipakai di test, tidak pernah untuk hasil pencarian live.

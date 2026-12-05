@@ -96,21 +96,42 @@ def read_key() -> str:
         if ch == "\x03":
             raise KeyboardInterrupt
         return {"\r": "enter", "\n": "enter", "\x1b": "esc", "\x08": "backspace", "\t": "tab"}.get(ch, ch.lower())
+    import select
     import termios
     import tty
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     try:
         tty.setraw(fd)
-        ch = sys.stdin.read(1)
-        if ch == "\x1b":
-            seq = sys.stdin.read(2)
-            return {"[A": "up", "[B": "down", "[H": "home", "[F": "end"}.get(seq, "esc")
-        if ch == "\x03":
-            raise KeyboardInterrupt
-        return {"\r": "enter", "\n": "enter", "\x7f": "backspace", "\t": "tab"}.get(ch, ch.lower())
+        # os.read (unbuffered) so select() sees exactly what is still pending on the fd
+        ch = os.read(fd, 1).decode("utf-8", "ignore")
+        rest = None
+        if ch == "\x1b" and select.select([fd], [], [], ESC_TIMEOUT)[0]:
+            # read exactly one escape sequence (e.g. "[A", "[1~") so held-down keys aren't merged
+            rest = os.read(fd, 1).decode("utf-8", "ignore")
+            while rest[:1] in ("[", "O") and len(rest) < 8 and not (len(rest) > 1 and rest[-1].isalpha()) \
+                    and not rest.endswith("~"):
+                rest += os.read(fd, 1).decode("utf-8", "ignore")
+        return posix_key(ch, rest)
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+ESC_TIMEOUT = 0.05  # seconds: arrow keys send their bytes together, a lone ESC sends nothing after it
+_ESC_SEQUENCES = {"[A": "up", "[B": "down", "[H": "home", "[F": "end", "[1~": "home", "[4~": "end",
+                  "OA": "up", "OB": "down", "OH": "home", "OF": "end"}
+
+
+def posix_key(ch: str, rest: str | None = None) -> str:
+    """Map raw POSIX terminal bytes to a key name. `rest` holds the bytes that followed ESC
+    (None = nothing followed, i.e. the ESC key itself). Pure, so it is unit tested."""
+    if ch == "\x1b":
+        if not rest:
+            return "esc"
+        return _ESC_SEQUENCES.get(rest, "")  # unknown sequence (F-keys, Alt+x ...) is ignored
+    if ch == "\x03":
+        raise KeyboardInterrupt
+    return {"\r": "enter", "\n": "enter", "\x7f": "backspace", "\x08": "backspace", "\t": "tab"}.get(ch, ch.lower())
 
 
 def interactive_supported() -> bool:

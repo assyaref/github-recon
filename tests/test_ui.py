@@ -4,7 +4,7 @@ from rich.console import Console
 from core.models import UserProfile
 from tests.conftest import FakeResponse, repo_json
 from ui import banner, components, dashboard, panels, tables
-from ui.menu import MAIN_MENU, MenuState, apply_key, render_menu
+from ui.menu import MAIN_MENU, MenuState, apply_key, posix_key, render_menu
 
 
 # --------------------------------------------------------------- menu keys
@@ -202,3 +202,14 @@ def test_main_loop_swallows_goback(ctx, monkeypatch):
         raise components.GoBack
     monkeypatch.setattr(menu, "handlers", lambda: {"01": module})
     menu.run(ctx, animated=False)
+
+
+def test_posix_key_lone_esc_and_arrow_sequences():
+    assert posix_key("\x1b", None) == "esc"      # ESC alone: nothing followed within the timeout
+    assert posix_key("\x1b", "[A") == "up"
+    assert posix_key("\x1b", "OB") == "down"
+    assert posix_key("\x1b", "[1~") == "home"
+    assert posix_key("\x1b", "x") == ""          # Alt+x and unknown sequences are ignored
+    assert posix_key("\r") == "enter" and posix_key("\x7f") == "backspace" and posix_key("B") == "b"
+    with pytest.raises(KeyboardInterrupt):
+        posix_key("\x03")
